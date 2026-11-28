@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111018"><title>Sandbox Koi — Physics Lab</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111018;color:#eee;font:14px system-ui,-apple-system,Segoe UI,sans-serif;touch-action:none}
+#world{display:block;width:100%;height:100%;touch-action:none;background:radial-gradient(ellipse at 50% 40%,#282232 0,#17141d 55%,#111018 100%)}
+.top{position:fixed;top:10px;left:10px;right:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;z-index:2;pointer-events:none}
+.brand{font-weight:800;letter-spacing:.08em;color:#d9c8ff;text-shadow:0 0 16px #9564ff66;margin-right:auto}
+button{pointer-events:auto;border:1px solid #55476b;background:#24202e;color:#eee;border-radius:10px;padding:9px 12px;font:inherit;box-shadow:0 4px 18px #0003}
+button:active{background:#4b3768}button.active{background:#6745a0;border-color:#b69aff}
+.panel{position:fixed;left:10px;bottom:10px;z-index:2;background:#1a1722dd;border:1px solid #4b405e;border-radius:12px;padding:10px 12px;max-width:min(310px,calc(100vw - 20px));backdrop-filter:blur(8px);font-size:12px;color:#c9c1d6}
+.panel b{color:#e4d8ff}.stats{position:fixed;right:12px;bottom:12px;text-align:right;font:11px ui-monospace,monospace;color:#aaa;pointer-events:none}
+@media(max-width:520px){.top{gap:6px}.brand{width:100%;margin-bottom:2px}button{padding:8px 10px;font-size:12px}.panel{bottom:42px}.stats{bottom:10px}}
+</style>
+</head>
+<body>
+<canvas id="world"></canvas>
+<div class="top"><div class="brand">SANDBOX KOI / PHYSICS LAB</div>
+<button id="box">+ BOX</button><button id="ball">+ BALL</button><button id="plank">+ PLANK</button><button id="clear">RESET</button></div>
+<div class="panel"><b>Экспериментальная физика</b><br>Перетаскивай предметы, отпускай их и сталкивай друг с другом. Объекты имеют массу, трение, отскок и вращение. <br><span style="color:#9e8ab9">Прототип • физика будет улучшаться</span></div>
+<div class="stats" id="stats">FPS — • OBJECTS —</div>
+<script>
+(()=>{'use strict';
+const canvas=document.getElementById('world'),ctx=canvas.getContext('2d'),stats=document.getElementById('stats');
+let W=0,H=0,dpr=1,objects=[],selected=null,pointer=null,lastT=0,frames=0,fps=0,fpsT=0;
+const G=1250,GRAVITY=1,ITER=5;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=Math.round(W*dpr);canvas.height=Math.round(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);if(!objects.length)seed();}
+function make(type,x,y){let o={type,x,y,vx:(Math.random()-.5)*90,vy:0,angle:(Math.random()-.5)*.4,av:(Math.random()-.5)*1.5,density:1,restitution:.24,friction:.58,color:['#b79aff','#77d8d1','#f0b879','#e58caf'][Math.floor(Math.random()*4)]};
+if(type==='ball'){o.r=22+Math.random()*10;o.mass=Math.PI*o.r*o.r;o.inv=1/o.mass;o.I=.5*o.mass*o.r*o.r}
+else{o.w=type==='plank'?130:54+Math.random()*26;o.h=type==='plank'?18:54+Math.random()*26;o.mass=o.w*o.h;o.inv=1/o.mass;o.I=o.mass*(o.w*o.w+o.h*o.h)/12}
+objects.push(o);return o}
+function seed(){objects=[];make('box',W*.48,H*.35);make('plank',W*.55,H*.22);make('ball',W*.42,H*.18);make('box',W*.58,H*.1)}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function rotate(x,y,a){let c=Math.cos(a),s=Math.sin(a);return{x:x*c-y*s,y:x*s+y*c}}
+function verts(o){let hw=o.w/2,hh=o.h/2;return[[-hw,-hh],[hw,-hh],[hw,hh],[-hw,hh]].map(p=>{let q=rotate(p[0],p[1],o.angle);return{x:o.x+q.x,y:o.y+q.y}})}
+function support(o,n){if(o.type==='ball')return{x:o.x+n.x*o.r,y:o.y+n.y*o.r};let vs=verts(o);return vs.reduce((best,p)=>p.x*n.x+p.y*n.y>best.x*n.x+best.y*n.y?p:best,vs[0])}
+function project(vs,n){let min=Infinity,max=-Infinity;for(let p of vs){let d=p.x*n.x+p.y*n.y;min=Math.min(min,d);max=Math.max(max,d)}return{min,max}}
+function axes(vs){let a=[];for(let i=0;i<vs.length;i++){let p=vs[i],q=vs[(i+1)%vs.length],x=-(q.y-p.y),y=q.x-p.x,l=Math.hypot(x,y)||1;a.push({x:x/l,y:y/l})}return a}
+function boxBox(a,b){let va=verts(a),vb=verts(b),best=Infinity,nBest=null;for(let n of [...axes(va),...axes(vb)]){let pa=project(va,n),pb=project(vb,n),over=Math.min(pa.max,pb.max)-Math.max(pa.min,pb.min);if(over<=0)return null;if(over<best){best=over;nBest=n}}
+let dx=b.x-a.x,dy=b.y-a.y;if(dx*nBest.x+dy*nBest.y<0)nBest={x:-nBest.x,y:-nBest.y};return{n:nBest,depth:best,point:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}}
+function circleCircle(a,b){let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),sum=a.r+b.r;if(d>=sum)return null;d=d||.001;return{n:{x:dx/d,y:dy/d},depth:sum-d,point:{x:a.x+(dx/d)*a.r,y:a.y+(dy/d)*a.r}}}
+function circleBox(c,b,flip){let local=rotate(c.x-b.x,c.y-b.y,-b.angle),cx=clamp(local.x,-b.w/2,b.w/2),cy=clamp(local.y,-b.h/2,b.h/2),dx=local.x-cx,dy=local.y-cy,d=Math.hypot(dx,dy);if(d>=c.r)return null;let n;if(d<.001){let px=b.w/2-Math.abs(local.x),py=b.h/2-Math.abs(local.y);n=px<py?{x:Math.sign(local.x)||1,y:0}:{x:0,y:Math.sign(local.y)||1};d=-Math.min(px,py)}else n={x:dx/d,y:dy/d};n=rotate(n.x,n.y,b.angle);if(flip)n={x:-n.x,y:-n.y};let p=rotate(cx,cy,b.angle);return{n,depth:c.r-d,point:{x:b.x+p.x,y:b.y+p.y}}}
+function collide(a,b){if(a.type==='ball'&&b.type==='ball')return circleCircle(a,b);if(a.type==='ball')return circleBox(a,b,false);if(b.type==='ball')return circleBox(b,a,true);return boxBox(a,b)}
+function applyImpulse(o,ix,iy,rx,ry){o.vx+=ix*o.inv;o.vy+=iy*o.inv;o.av+=(rx*iy-ry*ix)/o.I}
+function solve(a,b,c){let n=c.n,ra={x:c.point.x-a.x,y:c.point.y-a.y},rb={x:c.point.x-b.x,y:c.point.y-b.y};let va={x:a.vx-a.av*ra.y,y:a.vy+a.av*ra.x},vb={x:b.vx-b.av*rb.y,y:b.vy+b.av*rb.x},rv={x:vb.x-va.x,y:vb.y-va.y},vn=rv.x*n.x+rv.y*n.y;if(vn>0)return;
+let ran=ra.x*n.y-ra.y*n.x,rbn=rb.x*n.y-rb.y*n.x,den=a.inv+b.inv+ran*ran/a.I+rbn*rbn/b.I;if(den<=0)return;
+let e=Math.min(a.restitution,b.restitution),j=-(1+e)*vn/den,ix=j*n.x,iy=j*n.y;applyImpulse(a,-ix,-iy,ra.x,ra.y);applyImpulse(b,ix,iy,rb.x,rb.y);
+let vt={x:rv.x-vn*n.x,y:rv.y-vn*n.y},vl=Math.hypot(vt.x,vt.y);if(vl>.0001){vt.x/=vl;vt.y/=vl;let rat=ra.x*vt.y-ra.y*vt.x,rbt=rb.x*vt.y-rb.y*vt.x,td=a.inv+b.inv+rat*rat/a.I+rbt*rbt/b.I,jt=-(rv.x*vt.x+rv.y*vt.y)/td,mu=Math.sqrt(a.friction*b.friction),f=clamp(jt,-j*mu,j*mu);applyImpulse(a,-f*vt.x,-f*vt.y,ra.x,ra.y);applyImpulse(b,f*vt.x,f*vt.y,rb.x,rb.y)}
+let correction=Math.max(c.depth-.5,0)*.62/(a.inv+b.inv),px=n.x*correction,py=n.y*correction;a.x-=px*a.inv;a.y-=py*a.inv;b.x+=px*b.inv;b.y+=py*b.inv}
+function wall(o){let r=o.type==='ball'?o.r:Math.max(o.w,o.h)*.72;let left=o.type==='ball'?o.x-r:Math.min(...verts(o).map(p=>p.x)),right=o.type==='ball'?o.x+r:Math.max(...verts(o).map(p=>p.x)),top=o.type==='ball'?o.y-r:Math.min(...verts(o).map(p=>p.y)),bottom=o.type==='ball'?o.y+r:Math.max(...verts(o).map(p=>p.y));
+if(left<0){o.x+=-left;o.vx=Math.abs(o.vx)*.25;o.av*=.85}if(right>W){o.x-=right-W;o.vx=-Math.abs(o.vx)*.25;o.av*=.85}if(top<0){o.y+=-top;o.vy=Math.abs(o.vy)*.2}if(bottom>H){o.y-=bottom-H;o.vy=-Math.abs(o.vy)*.22;if(Math.abs(o.vy)<18)o.vy=0;o.vx*=.985;o.av*=.985}}
+function step(dt){let sub=3,h=dt/sub;for(let s=0;s<sub;s++){for(let o of objects){if(o===selected)continue;o.vy+=G*GRAVITY*h;o.vx*=Math.pow(.999,h*60);o.vy*=Math.pow(.999,h*60);o.av*=Math.pow(.996,h*60);o.x+=o.vx*h;o.y+=o.vy*h;o.angle+=o.av*h;wall(o)}
+for(let k=0;k<ITER;k++)for(let i=0;i<objects.length;i++)for(let j=i+1;j<objects.length;j++){let a=objects[i],b=objects[j];if(a===selected||b===selected)continue;let c=collide(a,b);if(c)solve(a,b,c)}}}
+function draw(){ctx.clearRect(0,0,W,H);ctx.save();ctx.strokeStyle='#ffffff0b';ctx.lineWidth=1;for(let x=0;x<W;x+=32){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=32){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.restore();
+for(let o of objects){ctx.save();ctx.translate(o.x,o.y);ctx.rotate(o.angle);ctx.shadowColor=o.color;ctx.shadowBlur=o===selected?22:8;ctx.fillStyle=o.color;ctx.strokeStyle='#f7f1ff';ctx.lineWidth=1.5;if(o.type==='ball'){ctx.beginPath();ctx.arc(0,0,o.r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#ffffff77';ctx.beginPath();ctx.arc(-o.r*.28,-o.r*.28,o.r*.52,-.9,.8);ctx.stroke()}else{ctx.beginPath();ctx.roundRect(-o.w/2,-o.h/2,o.w,o.h,4);ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.strokeStyle='#ffffff55';ctx.beginPath();ctx.moveTo(-o.w*.35,-o.h*.2);ctx.lineTo(o.w*.35,-o.h*.2);ctx.stroke()}ctx.restore()}
+ctx.save();ctx.fillStyle='#8c75b7';ctx.fillRect(0,H-3,W,3);ctx.restore()}
+function loop(t){let dt=Math.min((t-lastT)/1000||0,.025);lastT=t;if(dt>0)step(dt);draw();frames++;if(t-fpsT>500){fps=Math.round(frames*1000/(t-fpsT));frames=0;fpsT=t;stats.textContent='FPS '+fps+'  •  OBJECTS '+objects.length+'  •  GRAVITY '+G; }requestAnimationFrame(loop)}
+function pos(e){let r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function hit(p,o){if(o.type==='ball')return Math.hypot(p.x-o.x,p.y-o.y)<o.r+8;let q=rotate(p.x-o.x,p.y-o.y,-o.angle);return Math.abs(q.x)<o.w/2+8&&Math.abs(q.y)<o.h/2+8}
+canvas.addEventListener('pointerdown',e=>{let p=pos(e);for(let i=objects.length-1;i>=0;i--)if(hit(p,objects[i])){selected=objects[i];pointer={x:p.x,y:p.y,ox:selected.x,oy:selected.y,prevX:p.x,prevY:p.y};canvas.setPointerCapture(e.pointerId);selected.vx=selected.vy=0;return}});
+canvas.addEventListener('pointermove',e=>{if(!selected||!pointer)return;let p=pos(e);selected.x=p.x;selected.y=p.y;selected.vx=(p.x-pointer.prevX)*12;selected.vy=(p.y-pointer.prevY)*12;pointer.prevX=p.x;pointer.prevY=p.y});
+canvas.addEventListener('pointerup',()=>{selected=null;pointer=null});canvas.addEventListener('pointercancel',()=>{selected=null;pointer=null});
+document.getElementById('box').onclick=()=>make('box',W*.5,H*.25);document.getElementById('ball').onclick=()=>make('ball',W*.5,H*.25);document.getElementById('plank').onclick=()=>make('plank',W*.5,H*.25);document.getElementById('clear').onclick=seed;
+addEventListener('resize',resize);resize();requestAnimationFrame(loop);
+})();
+</script>
+</body></html>
