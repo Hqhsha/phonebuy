@@ -1,0 +1,1 @@
+# Sandbox Koi Native\nKotlin Android prototype, native Canvas (no WebView). Basic grid placement, pin mode, primitive bodies, gravity/collisions and projectile tool. Not yet a complete Armor Sandbox mechanics port; advanced joints, damage, tool inventory and detailed collision shapes remain future work.\n
