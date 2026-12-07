@@ -7,6 +7,7 @@ create table if not exists private.admin_users (
   created_at timestamptz not null default now()
 );
 revoke all on private.admin_users from public, anon, authenticated;
+alter table private.admin_users enable row level security;
 
 create table if not exists public.game_players (
   id uuid primary key default gen_random_uuid(),
