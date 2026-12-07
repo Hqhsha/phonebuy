@@ -13,7 +13,7 @@ import android.view.Gravity
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
-    private val gameUrl = "https://hqhsha.github.io/phonebuy/video-reference.html"
+    private val gameUrl = "https://perekypich.online/"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
