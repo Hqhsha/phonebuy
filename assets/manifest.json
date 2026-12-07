@@ -1,0 +1,23 @@
+{
+  "project": "Perekup",
+  "assetPackVersion": "0.2",
+  "format": "SVG",
+  "assets": {
+    "world.city": "assets/city-background.svg",
+    "world.map": "assets/map-dark.svg",
+    "interior.garage": "assets/garage-interior.svg",
+    "character.player.sanya": "assets/character-sanya.svg",
+    "character.npc.mechanic": "assets/character-mechanic.svg",
+    "character.npc.tagir": "assets/character-tagir.svg",
+    "vehicle.vaz2106": "assets/car-vaz-2106.svg",
+    "vehicle.sedan": "assets/car-sedan.svg",
+    "vehicle.taxi": "assets/taxi-car.svg",
+    "product.phone": "assets/phone-product.svg"
+  },
+  "integration": {
+    "web": "Use assets with relative paths from index.html.",
+    "unity": "Import SVG as vector sprites or rasterize at target resolution.",
+    "godot": "Import SVG files as textures; preserve original aspect ratio.",
+    "notes": "Artwork is original stylized prototype art, not final production 3D meshes or photogrammetry."
+  }
+}
