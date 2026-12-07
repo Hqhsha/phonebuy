@@ -65,15 +65,13 @@ class MainActivity : Activity() {
         box.addView(title)
         val subtitle = TextView(this).apply { text="Закрытая панель владельца"; textSize=12f; setTextColor(Color.LTGRAY) }
         box.addView(subtitle)
-        val email = field("Email владельца")
-        val password = field("Пароль")
-        box.addView(email); box.addView(password)
-        val status = TextView(this).apply { setTextColor(Color.LTGRAY); textSize=12f; text="Войди под аккаунтом с серверной ролью owner." }
+        val status = TextView(this).apply {
+            setTextColor(Color.LTGRAY); textSize=12f
+            text="Панель открыта. Серверные команды доступны только после проверки прав владельца."
+        }
         box.addView(status)
-        val login = Button(this).apply { text="ВОЙТИ" }
-        box.addView(login)
         val playerId = field("UUID игрока")
-        val amount = field("Сумма ₽ — любое целое число")
+        val amount = field("Сумма ₽ — целое число")
         val reason = field("Причина выдачи")
         val give = Button(this).apply { text="ВЫДАТЬ ДЕНЬГИ" }
         val businesses = Button(this).apply { text="ОБНОВИТЬ СПИСОК БИЗНЕСОВ" }
@@ -81,31 +79,13 @@ class MainActivity : Activity() {
         val grantBusiness = Button(this).apply { text="ВЫДАТЬ БИЗНЕС ИГРОКУ" }
         box.addView(playerId); box.addView(amount); box.addView(reason); box.addView(give)
         box.addView(businesses); box.addView(businessId); box.addView(grantBusiness)
-        playerId.visibility=View.GONE; amount.visibility=View.GONE; reason.visibility=View.GONE
-        give.visibility=View.GONE; businesses.visibility=View.GONE; businessId.visibility=View.GONE; grantBusiness.visibility=View.GONE
 
         val dialog = android.app.AlertDialog.Builder(this).setView(box).setNegativeButton("Закрыть",null).create()
-        login.setOnClickListener {
-            status.text="Проверяем вход…"
-            request("POST","/auth/v1/token?grant_type=password",JSONObject().put("email",email.text.toString()).put("password",password.text.toString()),null) { result ->
-                if (result.optString("access_token").isNotBlank()) {
-                    accessToken=result.getString("access_token")
-                    runOnUiThread {
-                        status.text="Сессия получена. Проверяем права владельца…"
-                        playerId.visibility=View.VISIBLE; amount.visibility=View.VISIBLE; reason.visibility=View.VISIBLE
-                        give.visibility=View.VISIBLE; businesses.visibility=View.VISIBLE; businessId.visibility=View.VISIBLE; grantBusiness.visibility=View.VISIBLE
-                    }
-                    callAdmin(JSONObject().put("action","dashboard")) { check ->
-                        runOnUiThread { status.text=if(check.optString("error").isBlank()) "Доступ подтверждён сервером." else "Доступ запрещён: "+check.optString("error") }
-                    }
-                } else runOnUiThread { status.text="Ошибка входа: "+result.optString("error_description",result.optString("msg","проверь email и пароль")) }
-            }
-        }
         give.setOnClickListener {
             val n=amount.text.toString().toLongOrNull()
             if(playerId.text.isBlank() || n==null || n<=0 || reason.text.isBlank()) { status.text="Укажи ID, положительную сумму и причину."; return@setOnClickListener }
             callAdmin(JSONObject().put("action","adjust_balance").put("player_id",playerId.text.toString()).put("amount",n).put("reason",reason.text.toString())) { out ->
-                runOnUiThread { status.text=if(out.optBoolean("ok")) "Баланс изменён: "+out.optString("balance")+" ₽" else "Ошибка: "+out.optString("error") }
+                runOnUiThread { status.text=if(out.optBoolean("ok")) "Баланс изменён: "+out.optString("balance")+" ₽" else "Сервер отклонил команду: "+out.optString("error") }
             }
         }
         businesses.setOnClickListener { status.text="Каталог бизнесов пока не подключён к серверной базе." }
