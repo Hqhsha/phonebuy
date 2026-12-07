@@ -1,11 +1,18 @@
-# PhoneBuy — Android
+# Перекуп — мобильный игровой прототип
 
-Native Android implementation of the PhoneBuy phone-reselling game.
+Однофайловый HTML-прототип мобильной игры «Перекуп».
 
-## Build APK
+## Запуск
+Откройте `index.html` в браузере или включите GitHub Pages:
+**Settings → Pages → Deploy from a branch → main / root**.
 
-The repository uses Gradle and GitHub Actions to build a debug APK. Open the repository's **Actions** tab, run **Android APK**, and download the `PhoneBuy-debug-apk` artifact from the completed workflow.
+## Реализовано
+- Онбординг и рабочий стол смартфона с приложениями
+- Perekupvito: лента объявлений, поиск, карточки
+- Детали товара, профиль продавца, загрузка аватара
+- YantixTaxi: карта-макет, тарифы и выбор стоимости
+- Карта города с точками интереса
+- Пауза, уведомления, навигация между экранами
+- Адаптация под мобильный экран
 
-## Game
-
-Buy used phones, inspect defects, bargain, repair, list for sale, accept buyer offers, manage bank debt, complete quests, and grow your capital. Game state is stored locally on the device.
+Это визуальный и функциональный прототип: серверная экономика, реальные карты, чаты и сохранение облачного прогресса пока не подключены.
